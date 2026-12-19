@@ -1,5 +1,7 @@
 |pypi_downloads| |codecov| |license|
 
+`简体中文 <https://github.com/mi123567da/wcwidth/blob/master/README.zh-CN.md>`_
+
 ============
 Introduction
 ============
