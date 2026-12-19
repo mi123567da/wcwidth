@@ -2,11 +2,15 @@
 
 [英文说明](docs/intro.rst) · [上游项目](https://github.com/jquast/wcwidth) · [许可证](LICENSE)
 
-`len("中文AB")` 返回 4，但“中文AB”在终端里占 6 列。`wcwidth` 能按显示列数测量、对齐和裁剪文本，也能按字素簇遍历字符串。字素簇是用户看作一个字符的一组码点，例如字母 `e` 和它上面的重音符号。
+“中文AB”有 4 个字符，在终端里占 6 列。按 `len("中文AB")` 的结果给表格补空格，下一列就会向右偏两格。`wcwidth` 可以按显示列数测量、对齐和裁剪文本，也能按字素簇遍历字符串。
+
+## 这个分支优化了什么
+
+[这次优化](https://github.com/mi123567da/wcwidth/commit/ed702f3090b07f664f0c7e0fa4b2dbef592f225c)只涉及反向查找字素簇，`width()` 的测量逻辑保持不变。在编辑器里从长行末尾逐字删除汉字时，Python 和 C 实现都能在确认边界后停止回扫，减少对前面文本的重复扫描。
 
 ## 直接运行这个分支
 
-准备 Git 和 Python 3.9 或更高版本。以下 PowerShell 命令会克隆本仓库的 `master` 分支，直接运行纯 Python 代码，无需安装包或编译 C 扩展。请在尚无 `中文 宽度` 子目录的位置执行。
+准备好 Git 和 Python 3.9 或更高版本，在空目录中打开 PowerShell。下面的命令会把本仓库的 `master` 分支克隆到 `中文 宽度` 目录，直接运行纯 Python 代码，无需安装包或编译 C 扩展。
 
 ```powershell
 git clone --depth 1 --branch master "https://github.com/mi123567da/wcwidth.git" "中文 宽度"
@@ -14,11 +18,15 @@ Set-Location -LiteralPath ".\中文 宽度"
 python -X utf8 -c "import wcwidth; print(wcwidth.__file__); print(wcwidth.width('中文AB'))"
 ```
 
-第一行输出的路径应指向刚克隆的 `中文 宽度\wcwidth\__init__.py`，第二行应为 `6`。在 macOS 或 Linux 的常用 shell 中，用 `cd "中文 宽度"` 进入目录，再用 `python3` 运行示例。
+Python 输出的第一行应指向刚克隆的 `中文 宽度\wcwidth\__init__.py`，第二行应为 `6`。
 
-`pip install wcwidth` 安装的是 PyPI 上的上游发行包。本分支沿用了上游版本号，仅凭版本号无法确认是否运行了这里的代码。
+在 macOS 或 Linux 上，执行上面的克隆命令后，用 `cd "中文 宽度"` 进入目录，再用 `python3` 运行示例。
+
+`pip install wcwidth` 安装的是 PyPI 上的上游发行包。本分支沿用了上游版本号，请通过 `wcwidth.__file__` 确认实际加载的代码路径。
 
 ## 对齐一列文本，再删除最后一个字素簇
+
+下面的字符串以带重音的 `e` 结尾。字母和重音符是两个码点，合在一起组成一个**字素簇**。
 
 将下面的代码以 UTF-8 保存为仓库根目录下的 `demo.py`，与 `pyproject.toml` 放在一起。
 
@@ -34,13 +42,11 @@ start = grapheme_boundary_before(text, len(text))
 print(start, text[:start])
 ```
 
-在同一目录运行脚本。
+在同一目录运行脚本，核对下面的四行输出。
 
 ```powershell
 python -X utf8 demo.py
 ```
-
-应看到以下四行输出。
 
 ```text
 5 6
@@ -49,12 +55,9 @@ é / A / 文 / 中
 3 中文A
 ```
 
-- 两个汉字各占 2 列，`A` 和带重音的 `e` 各占 1 列。`ljust` 补两个点，竖线前正好有 8 列。
-- 反向遍历时，`e` 和重音符一起返回。`grapheme_boundary_before` 给出的 `3` 是最后一个字素簇在 Python 字符串中的起始索引，可以直接用于切片。用 `text[:-1]` 只会删掉重音符，留下 `e`。
-
-## 这个分支优化了什么
-
-从一长串连续的汉字末尾逐个查找字素簇时，旧实现可能反复扫描前面的文本。[这次优化](https://github.com/mi123567da/wcwidth/commit/ed702f3090b07f664f0c7e0fa4b2dbef592f225c) 让 Python 和 C 实现在能够确定边界时提前停止回扫。编辑器从行尾逐字删除时，可以通过 `grapheme_boundary_before()` 找到删除位置，也可以用 `iter_graphemes_reverse()` 从右向左遍历各个字素簇。普通的 `width()` 测量逻辑保持不变。
+- 两个汉字各占 2 列，`A` 和带重音的 `e` 各占 1 列，合计 6 列。`ljust` 补上两个点，竖线前正好有 8 列。
+- `iter_graphemes_reverse()` 从右向左遍历字素簇，先把 `e` 和重音符一起返回。
+- 用 `text[:-1]` 只会删掉重音符，留下 `e`。`grapheme_boundary_before()` 返回最后一个字素簇的起始索引 `3`，用 `text[:start]` 切片就能删掉整个字素簇。
 
 ## 常见问题
 
