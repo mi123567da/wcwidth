@@ -485,8 +485,7 @@ wcwidth_grapheme_next_u32(wcwidth_grapheme_iter_t *iter, size_t *out_len)
 
 /*
  * Codepoint index of the start of the cluster containing *cp_pos*.  Steps back
- * to a certain cluster start (ASCII or a CONTROL, at most MAX_GRAPHEME_SCAN
- * away), then re-derives the boundaries forward.
+ * to a certain cluster start, then re-derives the boundaries forward.
  */
 static size_t
 cluster_start_index(const uint32_t *cp, size_t cp_count, size_t cp_pos)
@@ -528,6 +527,7 @@ cluster_start_index(const uint32_t *cp, size_t cp_count, size_t cp_pos)
     safe_start = cp_pos;
     while (safe_start > 0) {
         uint32_t scp = cp[safe_start];
+        gcb_t gcb;
         if (0x20 <= scp && scp < 0x7F) {
             /* GB9b: include prepends before an ASCII base with extenders. */
             while (safe_start > 0 && gcb_of(cp[safe_start - 1]) == GCB_PREPEND) {
@@ -535,8 +535,17 @@ cluster_start_index(const uint32_t *cp, size_t cp_count, size_t cp_pos)
             }
             break;
         }
-        if (gcb_of(scp) == GCB_CONTROL) { /* GB4 */
+        gcb = gcb_of(scp);
+        if (gcb == GCB_CONTROL) { /* GB4 */
             break;
+        }
+        /* Only GB9b (Prepend), GB9c (Indic consonant) and GB11 (ZWJ) can
+         * suppress a break before Other. Stop here on ordinary CJK text. */
+        if (gcb == GCB_OTHER && !is_incb_consonant(scp)) {
+            gcb_t prev = gcb_of(cp[safe_start - 1]);
+            if (prev != GCB_PREPEND && prev != GCB_ZWJ) {
+                break;
+            }
         }
         if (cp_pos - safe_start >= MAX_GRAPHEME_SCAN) {
             /* Bound exceeded without a certain start: fall back to the full scan

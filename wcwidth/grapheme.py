@@ -350,8 +350,15 @@ def _find_cluster_start(text: str, pos: int) -> int:
                    _grapheme_cluster_break(ord(text[safe_start - 1])) == GCB.PREPEND):
                 safe_start -= 1
             break
-        if _grapheme_cluster_break(cp) == GCB.CONTROL:  # GB4
+        gcb = _grapheme_cluster_break(cp)
+        if gcb == GCB.CONTROL:  # GB4
             break
+        # Only GB9b (Prepend), GB9c (Indic consonant) and GB11 (ZWJ) can
+        # suppress a break before Other. Stop here on ordinary CJK text.
+        if gcb == GCB.OTHER and not _is_incb_consonant(cp):
+            prev_gcb = _grapheme_cluster_break(ord(text[safe_start - 1]))
+            if prev_gcb not in (GCB.PREPEND, GCB.ZWJ):
+                break
         if pos - safe_start >= MAX_GRAPHEME_SCAN:
             safe_start = 0
             break

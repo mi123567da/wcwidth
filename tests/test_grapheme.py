@@ -408,3 +408,44 @@ def test_reverse_prepend_before_delete_control():
     text = '\u0600\x7f'
     assert list(iter_graphemes_reverse(text)) == ['\x7f', '\u0600']
     assert grapheme_boundary_before(text, 2) == 1
+
+
+@pytest.mark.parametrize('cluster', [
+    PREPEND_CHAR + '字',
+    '語\u0301',
+    '漢\U000E0100',
+    HANGUL_LV + HANGUL_T,
+    '\r\n',
+    '\u1CF5\u0915',  # GB9c: both the linker and consonant have GCB=Other
+    '\u0915\u094D\u0300\u0915',
+    FAMILY,
+    PREPEND_CHAR + FLAG_US,
+])
+def test_reverse_cluster_after_cjk(cluster):
+    """A slice starting inside the cluster must omit it, even after a long CJK run."""
+    prefix = '中文' * 32
+    text = prefix + cluster + '末'
+    start = len(prefix)
+    assert grapheme_boundary_before(text, len(text) - 1) == start
+    assert list(iter_graphemes_reverse(text, start=start)) == ['末', cluster]
+    assert list(iter_graphemes_reverse(text, start=start + 1)) == ['末']
+
+
+def test_reverse_cjk_prefix_reads():
+    """Fetching the last grapheme in Python should cost the same on longer CJK runs."""
+    # local
+    from wcwidth import grapheme
+
+    class CountingText(str):
+        reads = 0
+
+        def __getitem__(self, index):
+            self.reads += 1
+            return super().__getitem__(index)
+
+    def reads_for_last(length):
+        text = CountingText('字' * length)
+        assert next(grapheme.iter_graphemes_reverse(text)) == '字'
+        return text.reads
+
+    assert reads_for_last(512) == reads_for_last(64)

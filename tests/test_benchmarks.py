@@ -271,6 +271,12 @@ def test_iter_graphemes_reverse_cjk(benchmark):
     benchmark(lambda: list(wcwidth.iter_graphemes_reverse('日本語のテキスト')))
 
 
+def test_iter_graphemes_reverse_cjk_long(benchmark):
+    """Benchmark reverse iteration without ASCII boundaries in a long CJK line."""
+    text = '日本語のテキスト' * 128
+    benchmark(lambda: list(wcwidth.iter_graphemes_reverse(text)))
+
+
 def test_ljust_ascii(benchmark):
     """Benchmark ljust() with ASCII string."""
     benchmark(wcwidth.ljust, 'hello', 20)
